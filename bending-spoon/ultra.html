@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ultra Spoon (WebGL)</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    :root {
+      font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+      color-scheme: dark;
+    }
+    body,html {margin:0;padding:0;height:100%;background:#0a0c10;color:#e6e8ea;overflow:hidden;}
+    #app {position:fixed;inset:0;}
+    canvas {display:block;}
+    .panel {
+      position:fixed;top:0;right:0;width:300px;max-height:100%;overflow:auto;
+      background:rgba(18,22,28,0.86);backdrop-filter:blur(12px);
+      border-left:1px solid #1e252c;box-shadow:0 0 0 1px #000,0 8px 28px -6px #000a;
+      padding:14px 16px 32px;font-size:13px;line-height:1.35;
+    }
+    .panel h1 {margin:0 0 12px;font-size:15px;font-weight:600;letter-spacing:.5px;}
+    .group {margin-bottom:18px;}
+    .group:last-child{margin-bottom:0;}
+    .group h2 {margin:0 0 8px;font-size:12px;font-weight:600;opacity:.75;text-transform:uppercase;letter-spacing:.8px;}
+    label {display:flex;align-items:center;gap:6px;font-size:12px;margin:4px 0;}
+    label span {flex:1;}
+  input[type=range]{flex:1;-webkit-appearance:none;appearance:none;height:4px;background:#24313d;border-radius:2px;outline:none;}    
+    input[type=range]::-webkit-slider-thumb{ -webkit-appearance:none; width:14px;height:14px;border-radius:50%;background:#5cc6ff;border:2px solid #0a0c10;box-shadow:0 0 0 1px #0af2;cursor:pointer;}
+    input[type=number]{width:70px;padding:2px 4px;background:#151c23;color:#e6e8ea;border:1px solid #2a3642;border-radius:4px;font-size:12px;}
+    button {cursor:pointer;background:#1e2a33;color:#e6e8ea;border:1px solid #2d3a46;padding:6px 10px;border-radius:4px;font-size:12px;letter-spacing:.5px;font-weight:500;}
+    button:hover{background:#253541;}
+    .row {display:flex;gap:8px;align-items:center;}
+    .small-note {font-size:11px;opacity:.6;margin-top:6px;}
+    a.inline {color:#5cc6ff;text-decoration:none;}
+    .status {position:fixed;left:10px;bottom:10px;font-size:11px;background:#111c24;padding:6px 10px;border:1px solid #25323d;border-radius:4px;opacity:.85;}
+  </style>
+  <style>
+    #uiSidebar {position:fixed;top:0;right:0;display:flex;flex-direction:row;gap:8px;padding:10px;pointer-events:none;}
+    #uiSidebar .panel {pointer-events:auto;max-height:calc(100vh - 20px);overflow:auto;}
+    .panel.base {width:270px;}
+    .panel.pro {width:340px;}
+    @media (max-width:1400px){ .panel.pro {width:300px;} }
+    @media (max-width:1200px){ #uiSidebar {flex-direction:column; right:0;} .panel.base,.panel.pro{width:300px;} }
+    @media (max-width:900px){ #uiSidebar {width:100%;left:0;right:0;align-items:stretch;} .panel.base,.panel.pro{width:auto;} }
+    .panel.pro .section {border:1px solid #25323d;border-radius:6px;margin-bottom:10px;background:#121a21;}
+    .panel.pro .section h2 {margin:0;font-size:11px;padding:8px 10px;letter-spacing:.8px;text-transform:uppercase;display:flex;align-items:center;justify-content:space-between;background:#162128;cursor:pointer;}
+    .panel.pro .section.collapsed .body {display:none;}
+    .panel.pro .section h2 .arrow {transition:transform .25s ease;display:inline-block;font-size:10px;}
+    .panel.pro .section.collapsed h2 .arrow {transform:rotate(-90deg);}
+    .panel.pro .body {padding:8px 10px 12px;font-size:12px;}
+    .panel.pro .field label {display:block;font-size:11px;margin-bottom:2px;opacity:.75;}
+    .panel.pro textarea {resize:vertical;}
+    #sidebarToggle {position:fixed;top:8px;right:8px;z-index:50;background:#18232b;border:1px solid #2a3944;color:#cdd3d7;padding:6px 10px;border-radius:4px;font-size:12px;cursor:pointer;}
+    #uiSidebar.minimized {transform:translateX(100%);transition:transform .35s cubic-bezier(.65,.05,.36,1);} 
+    #uiSidebar {transition:transform .35s cubic-bezier(.65,.05,.36,1);} 
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <button id="sidebarToggle" title="Toggle Panels">Panels ▸</button>
+  <div id="app"></div>
+  <div id="uiSidebar">
+  <div class="panel base" id="panel">
+    <h1>Ultra Spoon</h1>
+    <div class="group">
+      <h2>Bending</h2>
+      <label><span>Bend Strength</span><input id="bendStrength" type="range" min="0" max="1" step="0.001" value="0.4" /></label>
+      <label><span>Max Angle (deg)</span><input id="maxAngle" type="range" min="5" max="55" step="1" value="32" /></label>
+      <label><span>Falloff</span><input id="bendFalloff" type="range" min="0.1" max="3" step="0.01" value="1.2" /></label>
+      <label><span>GPU Bending</span><input id="gpuBendToggle" type="checkbox" checked /></label>
+    </div>
+    <div class="group">
+      <h2>Material</h2>
+      <label><span>Roughness</span><input id="roughness" type="range" min="0" max="1" step="0.001" value="0.18" /></label>
+      <label><span>Clearcoat</span><input id="clearcoat" type="range" min="0" max="1" step="0.01" value="0.6" /></label>
+      <label><span>Clearcoat Rough</span><input id="clearcoatRoughness" type="range" min="0" max="1" step="0.01" value="0.25" /></label>
+      <label><span>Anisotropy</span><input id="anisotropy" type="range" min="0" max="1" step="0.01" value="0.7" /></label>
+      <label><span>Hue Tint</span><input id="tint" type="range" min="-0.25" max="0.25" step="0.001" value="0" /></label>
+    </div>
+    <div class="group">
+      <h2>Environment</h2>
+      <label><span>Env Intensity</span><input id="envIntensity" type="range" min="0" max="3" step="0.01" value="1.3" /></label>
+      <label><span>Exposure</span><input id="exposure" type="range" min="0.1" max="2.5" step="0.01" value="1" /></label>
+      <label><span>Bloom</span><input id="bloomStrength" type="range" min="0" max="2" step="0.01" value="0.35" /></label>
+      <div class="row" style="margin-top:4px;"><button id="hdrBtn">Load HDR</button><button id="hdrClearBtn">Clear HDR</button></div>
+    </div>
+    <div class="group">
+      <h2>Utility</h2>
+      <div class="row"><button id="resetBtn">Reset</button><button id="pulseBtn">Pulse Bend</button></div>
+      <div class="row" style="margin-top:6px;"><button id="wireBtn">Wireframe</button><button id="pauseBtn">Pause</button></div>
+      <div class="small-note">Prototype PBR scaffold – HDR placeholder (procedural) – will refine.</div>
+    </div>
+  </div>
+  <!-- Advanced Pro Panel (ported from SVG version) -->
+  <div class="panel pro" id="proPanel">
+    <h1 style="margin-top:0;font-size:14px;letter-spacing:.6px;">Pro Panel</h1>
+    <div class="section" data-section="dynamics">
+      <h2 style="cursor:pointer;">Bend Dynamics</h2>
+      <div class="body">
+        <div class="field" data-prop="curvePower" data-min="0.9" data-max="1.8" data-step="0.01">curvePower</div>
+        <div class="field" data-prop="maxLateral" data-min="20" data-max="120" data-step="1">maxLateral</div>
+        <div class="field" data-prop="damping" data-min="0.03" data-max="0.5" data-step="0.005">damping</div>
+        <div class="field" data-prop="lateralPower" data-min="0.5" data-max="3" data-step="0.01">lateralPower</div>
+      </div>
+    </div>
+    <div class="section" data-section="geometry">
+      <h2 style="cursor:pointer;">Geometry</h2>
+      <div class="body">
+        <div class="field" data-prop="handleLength" data-min="0.4" data-max="1.6" data-step="0.01">handleLength (scale)</div>
+        <div class="field" data-prop="handleWidthTop" data-min="0.04" data-max="0.25" data-step="0.005">handleWidthTop</div>
+        <div class="field" data-prop="handleWidthBottom" data-min="0.04" data-max="0.25" data-step="0.005">handleWidthBottom</div>
+        <div class="field" data-prop="bowlRadius" data-min="0.18" data-max="0.6" data-step="0.005">bowlRadius</div>
+      </div>
+    </div>
+    <div class="section" data-section="profiles">
+      <h2 style="cursor:pointer;">Profiles</h2>
+      <div class="body">
+        <label style="display:block;font-size:11px;margin-top:4px;">Lateral Profile</label>
+        <textarea id="lateralProfile" rows="2" placeholder="0,0.4,0.85,1,0.6,0.25" style="width:100%;background:#111a21;color:#d9dfe3;border:1px solid #2a3742;border-radius:4px;font-size:11px;padding:4px;"></textarea>
+        <button type="button" id="applyLateral" style="margin-top:4px;">Apply Lateral</button>
+        <label style="display:block;font-size:11px;margin-top:10px;">Downward Profile</label>
+        <textarea id="downwardProfile" rows="2" placeholder="0,0.15,0.45,0.75,1" style="width:100%;background:#111a21;color:#d9dfe3;border:1px solid #2a3742;border-radius:4px;font-size:11px;padding:4px;"></textarea>
+        <button type="button" id="applyDownward" style="margin-top:4px;">Apply Downward</button>
+        <button type="button" id="clearProfiles" style="margin-top:4px;">Clear Profiles</button>
+      </div>
+    </div>
+    <div class="section" data-section="toggles">
+      <h2 style="cursor:pointer;">Toggles</h2>
+      <div class="body">
+        <label style="display:block;font-size:12px;"><input type="checkbox" id="invertDir"/> invertDirection</label>
+        <label style="display:block;font-size:12px;"><input type="checkbox" id="freezeAnim"/> freezeAnimation</label>
+      </div>
+    </div>
+    <div class="section" data-section="material">
+      <h2 style="cursor:pointer;">Material & Quality</h2>
+      <div class="body">
+        <label style="display:block;font-size:12px;"><input type="checkbox" id="metallicEnabled" checked/> metallicEnabled</label>
+        <div class="field" data-prop="shineIntensity" data-min="0" data-max="1" data-step="0.01">shineIntensity</div>
+        <div class="field" data-prop="reflectionStrength" data-min="0" data-max="2" data-step="0.01">reflectionStrength</div>
+        <div class="field" data-prop="brushedAmount" data-min="0" data-max="1" data-step="0.01">brushedAmount</div>
+        <div class="field" data-prop="bevelStrength" data-min="0" data-max="1" data-step="0.01">bevelStrength</div>
+        <div class="field" data-prop="quality" data-type="select">quality
+          <select id="qualitySelect" style="width:100%;background:#111a21;color:#d9dfe3;border:1px solid #2a3742;margin-top:4px;">
+            <option value="high">high</option>
+            <option value="medium">medium</option>
+            <option value="low">low</option>
+          </select>
+        </div>
+        <label style="display:block;font-size:12px;"><input type="checkbox" id="autoIdle" checked/> autoIdle</label>
+      </div>
+    </div>
+  </div>
+  </div>
+  <div class="status" id="status">Initializing...</div>
+  <script type="module">
+    // Three.js imports via import map
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+  import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+    import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+    // Basic state
+  let renderer, scene, camera, controls, spoonMesh, animationActive = true;
+    let bendStrength = 0.4, maxAngleDeg = 32, bendFalloff = 1.2;
+  let brushedTex = null; let anisotropyLevel = 0.7;
+  let composer, bloomPass, useComposer = true; let pmremGen; let hdrTexture = null;
+  let useGPUBending = true;
+
+  // Advanced panel state (ported concepts)
+  const advanced = {
+    curvePower:1.35,
+    maxLateral:55,
+    damping:0.16,
+    lateralPower:1.25,
+    // Geometry scaling (relative factors for procedural rebuild)
+    handleLength:0.9, // multiplier relative to base 0.9
+    handleWidthTop:0.09,
+    handleWidthBottom:0.16,
+    bowlRadius:0.32,
+    // Profiles
+    lateralProfile:null,
+    downwardProfile:null,
+    invertDirection:false,
+    freezeAnimation:false,
+    // Material & quality style flags
+    metallicEnabled:true,
+    shineIntensity:0.85,
+    reflectionStrength:1.0,
+    brushedAmount:0.4,
+    bevelStrength:0.5,
+    quality:'high',
+    autoIdle:true
+  };
+
+  function initProPanel(){
+    const panel = document.getElementById('proPanel'); if(!panel) return;
+    // Collapsible sections
+    panel.querySelectorAll('.section h2').forEach(h=>{
+      const sec = h.parentElement;
+      if(!h.querySelector('.arrow')){ const span=document.createElement('span'); span.className='arrow'; span.textContent='▾'; h.appendChild(span);} 
+      h.addEventListener('click',()=>{ sec.classList.toggle('collapsed'); savePanelState(); });
+    });
+    // Convert each .field into range UI
+    panel.querySelectorAll('.field').forEach(f=>{
+      const prop = f.dataset.prop; if(!prop) return;
+      const min=f.dataset.min, max=f.dataset.max, step=f.dataset.step || '0.01';
+      const isSelect = f.dataset.type === 'select';
+      if(isSelect) return; // quality select already present
+      const label=document.createElement('label'); label.textContent=f.textContent.trim(); f.textContent=''; f.appendChild(label);
+      const range=document.createElement('input'); range.type='range'; range.min=min; range.max=max; range.step=step; range.value=advanced[prop]; range.style.width='100%';
+      const number=document.createElement('input'); number.type='number'; number.min=min; number.max=max; number.step=step; number.value=advanced[prop]; number.style.width='70px'; number.style.marginTop='4px';
+      const wrap=document.createElement('div'); wrap.style.display='flex'; wrap.style.gap='6px'; wrap.style.alignItems='center'; wrap.appendChild(range); wrap.appendChild(number); f.appendChild(wrap);
+      const apply=v=>{ let val=parseFloat(v); if(isNaN(val)) return; advanced[prop]=val; range.value=val; number.value=val; if(['handleLength','handleWidthTop','handleWidthBottom','bowlRadius'].includes(prop)) rebuildGeometry(); };
+      range.addEventListener('input',()=>apply(range.value)); number.addEventListener('input',()=>apply(number.value));
+    });
+    panel.querySelector('#invertDir')?.addEventListener('change',e=>{ advanced.invertDirection = e.target.checked; });
+    panel.querySelector('#freezeAnim')?.addEventListener('change',e=>{ advanced.freezeAnimation = e.target.checked; });
+    panel.querySelector('#metallicEnabled')?.addEventListener('change',e=>{ advanced.metallicEnabled = e.target.checked; spoonMesh.material.metalness = advanced.metallicEnabled?1:0; spoonMesh.material.needsUpdate=true; });
+    panel.querySelector('#autoIdle')?.addEventListener('change',e=>{ advanced.autoIdle = e.target.checked; });
+    const qSel = panel.querySelector('#qualitySelect'); if(qSel){ qSel.value=advanced.quality; qSel.addEventListener('change',()=>{ advanced.quality=qSel.value; applyQualityProfile(); }); }
+    const lateralTA = panel.querySelector('#lateralProfile');
+    const downwardTA = panel.querySelector('#downwardProfile');
+    const parseList = txt => { const a=txt.split(/[,\s]+/).map(s=>s.trim()).filter(Boolean).map(Number).filter(n=>!isNaN(n)); return a.length>1?a:null; };
+    panel.querySelector('#applyLateral')?.addEventListener('click',()=>{ advanced.lateralProfile = parseList(lateralTA.value); });
+    panel.querySelector('#applyDownward')?.addEventListener('click',()=>{ advanced.downwardProfile = parseList(downwardTA.value); });
+    panel.querySelector('#clearProfiles')?.addEventListener('click',()=>{ advanced.lateralProfile=null; advanced.downwardProfile=null; lateralTA.value=''; downwardTA.value=''; });
+    restorePanelState();
+  }
+
+  // Sidebar toggle & state
+  const sidebarToggleBtn = document.getElementById('sidebarToggle');
+  const uiSidebar = document.getElementById('uiSidebar');
+  if(sidebarToggleBtn && uiSidebar){
+    sidebarToggleBtn.addEventListener('click',()=>{
+      uiSidebar.classList.toggle('minimized');
+      const minimized = uiSidebar.classList.contains('minimized');
+      sidebarToggleBtn.textContent = minimized ? 'Panels ◂' : 'Panels ▸';
+      localStorage.setItem('ultraPanels_min', minimized? '1':'0');
+    });
+    if(localStorage.getItem('ultraPanels_min')==='1'){
+      uiSidebar.classList.add('minimized');
+      sidebarToggleBtn.textContent='Panels ◂';
+    }
+  }
+
+  function savePanelState(){
+    const secStates = {};
+    document.querySelectorAll('#proPanel .section').forEach(s=>{ secStates[s.dataset.section]=s.classList.contains('collapsed'); });
+    localStorage.setItem('ultraPanels_sections', JSON.stringify(secStates));
+  }
+  function restorePanelState(){
+    let data={}; try{ data=JSON.parse(localStorage.getItem('ultraPanels_sections')||'{}'); }catch{}
+    document.querySelectorAll('#proPanel .section').forEach(s=>{ if(data[s.dataset.section]) s.classList.add('collapsed'); });
+  }
+
+  function applyQualityProfile(){
+    // Adjust bloom & normal scaling subtly
+    if(!bloomPass) return;
+    if(advanced.quality==='low') bloomPass.strength = 0.15; else if(advanced.quality==='medium') bloomPass.strength=0.25; else bloomPass.strength=0.35;
+  }
+
+  function rebuildGeometry(){
+    if(!spoonMesh) return;
+    const oldMat = spoonMesh.material;
+    scene.remove(spoonMesh);
+    // Rebuild with updated advanced geometry scaling
+    const baseHandleLen = 0.9 * advanced.handleLength; // scale
+    const baseHandleTop = advanced.handleWidthTop;
+    const baseHandleBottom = advanced.handleWidthBottom;
+    const baseBowlRadius = advanced.bowlRadius;
+    // Reuse buildSpoon but temporarily override constants by wrapping
+    function buildCustom(){
+      // replicate essential build bits of buildSpoon with overrides
+      const bowlProfile = [];
+      const bowlRadius = baseBowlRadius;
+      const bowlDepth = 0.12 * (bowlRadius/0.32);
+      const segments = 22;
+      for(let i=0;i<=segments;i++){
+        const t = i/segments;
+        const r = Math.sin(t*Math.PI*0.5);
+        const x = r * bowlRadius;
+        const y = -t * bowlDepth;
+        bowlProfile.push(new THREE.Vector2(x,y));
+      }
+      let bowlGeo = new THREE.LatheGeometry(bowlProfile,72);
+      bowlGeo.rotateX(Math.PI/2);
+      let handleGeo = new THREE.BufferGeometry();
+      const handleSegs = 60;
+      const positions=[];
+      const pushQuad=(a,b,c,d)=>{positions.push(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z,a.x,a.y,a.z,c.x,c.y,c.z,d.x,d.y,d.z);};
+      const hw=[];
+      for(let i=0;i<=handleSegs;i++){
+        const z = bowlRadius + i/handleSegs * baseHandleLen;
+        const k = i/handleSegs;
+        const width = THREE.MathUtils.lerp(baseHandleTop, baseHandleBottom, Math.pow(k,0.85));
+        const halfW = width*0.5;
+        const t = 0.045 * 0.5;
+        hw.push([
+          new THREE.Vector3(-halfW, t, z),
+          new THREE.Vector3( halfW, t, z),
+          new THREE.Vector3( halfW,-t, z),
+          new THREE.Vector3(-halfW,-t, z)
+        ]);
+      }
+      for(let i=0;i<hw.length-1;i++){
+        const ringA=hw[i], ringB=hw[i+1];
+        for(let s=0;s<4;s++){
+          const a=ringA[s]; const b=ringA[(s+1)%4]; const c=ringB[(s+1)%4]; const d=ringB[s];
+          pushQuad(a,b,c,d);
+        }
+      }
+      handleGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions,3));
+      handleGeo.computeVertexNormals();
+      if(bowlGeo.index) bowlGeo = bowlGeo.toNonIndexed();
+      if(bowlGeo.getAttribute('uv')) bowlGeo.deleteAttribute('uv');
+      if(handleGeo.index) handleGeo = handleGeo.toNonIndexed();
+      let merged;
+      try { merged = mergeGeometries([bowlGeo, handleGeo], false); } catch{ merged = manualMergeGeometries([bowlGeo, handleGeo]); }
+      merged.computeVertexNormals();
+      merged._originalPositions = merged.getAttribute('position').array.slice(0);
+      const mesh = new THREE.Mesh(merged, oldMat);
+      mesh.position.y = 0.15; mesh.rotation.y = Math.PI;
+      return mesh;
+    }
+    spoonMesh = buildCustom();
+    // Force re-run of shader compile for new geometry
+    oldMat.needsUpdate = true;
+    scene.add(spoonMesh);
+  }
+
+    const panel = document.getElementById('panel');
+    const statusEl = document.getElementById('status');
+
+    init();
+    function init(){
+      scene = new THREE.Scene();
+  scene.background = new THREE.Color('#06080b');
+
+      camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.05, 50);
+      camera.position.set(0, 0.6, 2.2);
+
+      renderer = new THREE.WebGLRenderer({antialias:true});
+      renderer.setPixelRatio(window.devicePixelRatio);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.0;
+      document.getElementById('app').appendChild(renderer.domElement);
+
+  pmremGen = new THREE.PMREMGenerator(renderer);
+  pmremGen.compileEquirectangularShader();
+
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.05;
+      controls.target.set(0,0.15,0);
+
+      // Lighting: use minimal direct light + generated env-like gradient
+      const hemi = new THREE.HemisphereLight('#d9e4ff', '#1c2228', 0.55);
+      scene.add(hemi);
+      const key = new THREE.DirectionalLight('#ffffff', 1.2);
+      key.position.set(2.5, 3.5, 2.2);
+      scene.add(key);
+
+      // Procedural environment (simple gradient box) as placeholder until HDR
+      scene.add(makeGradientEnv());
+
+      // Create spoon
+  spoonMesh = buildSpoon();
+      scene.add(spoonMesh);
+
+      hookUI();
+      initProPanel();
+      window.addEventListener('resize', onResize);
+      setupPostFX();
+      requestAnimationFrame(loop);
+      statusEl.textContent = 'Ready';
+    }
+
+    function onResize(){
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    function loop(){
+      if(animationActive){
+        controls.update();
+        if(useGPUBending){
+          if(spoonMesh && spoonMesh.material && spoonMesh.material.userData && spoonMesh.material.userData.shader){
+            const sh = spoonMesh.material.userData.shader;
+            sh.uniforms.uBendAngle.value = THREE.MathUtils.degToRad(maxAngleDeg);
+            sh.uniforms.uBendStrength.value = bendStrength;
+            sh.uniforms.uFalloff.value = bendFalloff;
+            if(sh.uniforms.uCurvePower) sh.uniforms.uCurvePower.value = advanced.curvePower;
+            if(sh.uniforms.uLateralPower) sh.uniforms.uLateralPower.value = advanced.lateralPower;
+            if(sh.uniforms.uMaxLateral) sh.uniforms.uMaxLateral.value = advanced.maxLateral;
+            if(sh.uniforms.uInvertDir) sh.uniforms.uInvertDir.value = advanced.invertDirection? -1.0 : 1.0;
+          }
+        } else {
+          // CPU bending path
+          if(spoonMesh) applyBend(spoonMesh.geometry);
+          if(spoonMesh && spoonMesh.material && spoonMesh.material.userData && spoonMesh.material.userData.shader){
+            // Neutralize GPU bending if shader still patched
+            const sh = spoonMesh.material.userData.shader;
+            sh.uniforms.uBendStrength.value = 0.0;
+          }
+        }
+        if(useComposer && composer){
+          composer.render();
+        } else {
+          renderer.render(scene, camera);
+        }
+      }
+      requestAnimationFrame(loop);
+    }
+
+    // Build base spoon geometry (simplified parametric approach)
+    function buildSpoon(){
+      const group = new THREE.Group();
+
+      // Bowl via lathe (profile in XZ plane revolved around Y)
+      const bowlProfile = [];
+      const bowlRadius = 0.32;
+      const bowlDepth = 0.12;
+      const segments = 22;
+      for(let i=0;i<=segments;i++){
+        const t = i/segments; // 0 top rim -> 1 bottom center
+        const r = Math.sin(t*Math.PI*0.5); // ease into center
+        const x = r * bowlRadius;
+        const y = -t * bowlDepth;
+        bowlProfile.push(new THREE.Vector2(x, y));
+      }
+  let bowlGeo = new THREE.LatheGeometry(bowlProfile, 72);
+  bowlGeo.rotateX(Math.PI/2); // make it face upward
+  bowlGeo.translate(0, 0, 0); // center stays near origin
+
+      // Handle: build as a tapered rectangular strip extruded along Z
+      const handleLen = 0.9;
+      const handleWidthTop = 0.09;
+      const handleWidthBottom = 0.16;
+      const handleThickness = 0.045;
+      const handleSegs = 60;
+      const hw = []; // vertices we will push
+      for(let i=0;i<=handleSegs;i++){
+        const z = bowlRadius + i/handleSegs * handleLen; // extend forward on +Z
+        const k = i/handleSegs;
+        const width = THREE.MathUtils.lerp(handleWidthTop, handleWidthBottom, Math.pow(k,0.85));
+        const halfW = width*0.5;
+        const t = handleThickness * 0.5;
+        // 4 corners of each quad ring (we'll build as a strip of boxes merged)
+        hw.push([
+          new THREE.Vector3(-halfW,  t, z),
+          new THREE.Vector3( halfW,  t, z),
+          new THREE.Vector3( halfW, -t, z),
+          new THREE.Vector3(-halfW, -t, z)
+        ]);
+      }
+      // Construct faces
+  let handleGeo = new THREE.BufferGeometry();
+      const positions = [];
+      const normals = [];
+      const uvs = [];
+      const pushQuad = (a,b,c,d)=>{
+        // two triangles a b c  |  a c d
+        positions.push(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z,a.x,a.y,a.z,c.x,c.y,c.z,d.x,d.y,d.z);
+      };
+      for(let i=0;i<hw.length-1;i++){
+        const ringA = hw[i];
+        const ringB = hw[i+1];
+        // side faces
+        for(let s=0;s<4;s++){
+          const a = ringA[s];
+            const b = ringA[(s+1)%4];
+            const c = ringB[(s+1)%4];
+            const d = ringB[s];
+          pushQuad(a,b,c,d);
+        }
+      }
+      // Simple top & bottom caps at start (near bowl) and end not essential for prototype
+      const posAttr = new THREE.Float32BufferAttribute(positions,3);
+      handleGeo.setAttribute('position', posAttr);
+      handleGeo.computeVertexNormals();
+
+      // Ensure both geometries are non-indexed & share identical attribute sets (position, normal only)
+      if(bowlGeo.index) bowlGeo = bowlGeo.toNonIndexed();
+      // Remove UVs from bowl so attribute sets match (handle has none)
+      if(bowlGeo.getAttribute('uv')) bowlGeo.deleteAttribute('uv');
+      if(handleGeo.index) handleGeo = handleGeo.toNonIndexed();
+
+      let merged;
+      try {
+        merged = mergeGeometries([bowlGeo, handleGeo], false);
+      } catch(err){
+        console.warn('mergeGeometries failed, using manual merge:', err);
+        merged = manualMergeGeometries([bowlGeo, handleGeo]);
+      }
+  merged.computeVertexNormals();
+  // Preserve pristine positions for restore/reset
+  merged._originalPositions = merged.getAttribute('position').array.slice(0);
+
+      const mat = new THREE.MeshPhysicalMaterial({
+        metalness:1, roughness:0.18, color:new THREE.Color(0.86,0.87,0.9), envMapIntensity:1.3,
+        clearcoat:0.6, clearcoatRoughness:0.25, normalScale: new THREE.Vector2(1.0, 0.4), sheen: 0.0
+      });
+
+      // Fresnel + GPU bending shader injection (extended)
+      mat.onBeforeCompile = (shader)=>{
+        try {
+          shader.uniforms.uBendAngle = { value: THREE.MathUtils.degToRad(maxAngleDeg) };
+          shader.uniforms.uBendStrength = { value: bendStrength };
+          shader.uniforms.uFalloff = { value: bendFalloff };
+          shader.uniforms.uLenScale = { value: 1.4 };
+          shader.uniforms.uCurvePower = { value: advanced.curvePower };
+          shader.uniforms.uLateralPower = { value: advanced.lateralPower };
+          shader.uniforms.uMaxLateral = { value: advanced.maxLateral };
+          shader.uniforms.uInvertDir = { value: advanced.invertDirection? -1.0 : 1.0 };
+          shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\nuniform float uBendAngle;\nuniform float uBendStrength;\nuniform float uFalloff;\nuniform float uLenScale;\nuniform float uCurvePower;\nuniform float uLateralPower;\nuniform float uMaxLateral;\nuniform float uInvertDir;`);
+          shader.vertexShader = shader.vertexShader
+            .replace('#include <begin_vertex>', `#include <begin_vertex>\n  if(transformed.z > 0.0){\n    float k = clamp(transformed.z / uLenScale, 0.0, 1.0);\n    float bendLocal = pow(k, uFalloff);\n    float a = uBendAngle * bendLocal * uBendStrength;\n    float ca = cos(a); float sa = sin(a);\n    float yN = transformed.y * ca - transformed.z * sa;\n    float zN = transformed.y * sa + transformed.z * ca;\n    transformed.y = yN; transformed.z = zN;\n    float lateralWeight = pow(1.0 - k, uLateralPower);\n    float curveAmp = pow(abs(uBendStrength), uCurvePower);\n    transformed.x += uInvertDir * curveAmp * uMaxLateral * lateralWeight * 0.002;\n  }`)
+            .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n  if(position.z > 0.0){\n    float k = clamp(position.z / uLenScale, 0.0, 1.0);\n    float bendLocal = pow(k, uFalloff);\n    float a = uBendAngle * bendLocal * uBendStrength;\n    float ca = cos(a); float sa = sin(a);\n    objectNormal = vec3(objectNormal.x, objectNormal.y * ca - objectNormal.z * sa, objectNormal.y * sa + objectNormal.z * ca);\n  }`);
+          shader.fragmentShader = shader.fragmentShader
+            .replace('#include <envmap_fragment>', `#include <envmap_fragment>\n  float fresnelTerm = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.0);\n  reflectedLight.indirectSpecular += vec3(fresnelTerm * 0.12);`)
+            .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n  normal = normalize(normal);`);
+          mat.userData.shader = shader;
+        } catch(e){
+          console.error('Shader patch failed, reverting to CPU bending', e);
+          useGPUBending = false;
+        }
+      };
+
+      // Generate initial brushed normal map
+      brushedTex = generateBrushedNormal();
+      mat.normalMap = brushedTex;
+      mat.needsUpdate = true;
+      const mesh = new THREE.Mesh(merged, mat);
+      mesh.castShadow = false; mesh.receiveShadow = false;
+      mesh.position.y = 0.15;
+      mesh.rotation.y = Math.PI; // orient aesthetically
+      return mesh;
+    }
+
+    // Minimal manual merge if BufferGeometryUtils not yet imported
+    // (Legacy merge helper removed – using BufferGeometryUtils)
+
+    // Placeholder gradient environment: six planes forming open cube with subtle color shifts
+    function makeGradientEnv(){
+      const g = new THREE.Group();
+      const size = 6;
+      const colors = ['#141a21','#10161d','#121c24','#16222b','#121a20','#101821'];
+      const geo = new THREE.PlaneGeometry(size,size);
+      for(let i=0;i<6;i++){
+        const m = new THREE.MeshBasicMaterial({color:colors[i], side:THREE.BackSide});
+        const p = new THREE.Mesh(geo,m);
+        switch(i){
+          case 0: p.position.z=-size/2; break; // back
+          case 1: p.position.z= size/2; p.rotation.y=Math.PI; break; // front
+          case 2: p.position.x=-size/2; p.rotation.y=Math.PI/2; break; // left
+          case 3: p.position.x= size/2; p.rotation.y=-Math.PI/2; break; // right
+          case 4: p.position.y= size/2; p.rotation.x=-Math.PI/2; break; // top
+          case 5: p.position.y=-size/2; p.rotation.x=Math.PI/2; break; // bottom
+        }
+        g.add(p);
+      }
+      return g;
+    }
+
+    // Apply bending by rotating vertices around an origin forming a smooth curve along +Z
+    function applyBend(geometry){
+      const pos = geometry.getAttribute('position');
+      if(!geometry._originalPositions){
+        geometry._originalPositions = pos.array.slice(0);
+      }
+      const base = geometry._originalPositions;
+      const v = new THREE.Vector3();
+      const bendAngle = THREE.MathUtils.degToRad(maxAngleDeg) * bendStrength;
+      const lenScale = 1.4; // length region over which bend fully applies
+      for(let i=0;i<pos.count;i++){
+        const ix = i*3;
+        v.set(base[ix], base[ix+1], base[ix+2]);
+        if(v.z > 0){
+          const k = Math.min(1, v.z / lenScale);
+          const local = Math.pow(k, bendFalloff);
+          const a = bendAngle * local;
+          // rotate around X axis to create upward bending of handle
+          const cos = Math.cos(a); const sin = Math.sin(a);
+          const y = v.y; const z = v.z;
+          v.y = y * cos - z * sin;
+          v.z = y * sin + z * cos;
+          pos.setXYZ(i, v.x, v.y, v.z);
+        } else {
+          pos.setXYZ(i, v.x, v.y, v.z);
+        }
+      }
+      pos.needsUpdate = true;
+      geometry.computeVertexNormals();
+    }
+
+    function hookUI(){
+      const qs = id => document.getElementById(id);
+  qs('bendStrength').addEventListener('input', e=> { bendStrength = parseFloat(e.target.value); });
+  qs('maxAngle').addEventListener('input', e=> { maxAngleDeg = parseFloat(e.target.value); });
+  qs('bendFalloff').addEventListener('input', e=> { bendFalloff = parseFloat(e.target.value); });
+  qs('gpuBendToggle').addEventListener('change', e=> {
+    useGPUBending = e.target.checked;
+    restoreOriginalGeometry();
+  });
+
+      qs('roughness').addEventListener('input', e=> { spoonMesh.material.roughness = parseFloat(e.target.value); });
+      qs('clearcoat').addEventListener('input', e=> { spoonMesh.material.clearcoat = parseFloat(e.target.value); });
+      qs('clearcoatRoughness').addEventListener('input', e=> { spoonMesh.material.clearcoatRoughness = parseFloat(e.target.value); });
+      qs('anisotropy').addEventListener('input', e=> { 
+        anisotropyLevel = parseFloat(e.target.value); 
+        updateAnisotropy();
+      });
+      qs('tint').addEventListener('input', e=> {
+        const t = parseFloat(e.target.value);
+        const base = new THREE.Color(0.86,0.87,0.9);
+        // simple hue shift approximation: adjust RGB channels
+        const shifted = base.clone();
+        shifted.r = THREE.MathUtils.clamp(base.r + t*0.8, 0, 1);
+        shifted.g = THREE.MathUtils.clamp(base.g + t*0.2, 0, 1);
+        shifted.b = THREE.MathUtils.clamp(base.b - t*0.8, 0, 1);
+        spoonMesh.material.color.copy(shifted);
+      });
+      qs('envIntensity').addEventListener('input', e=> { spoonMesh.material.envMapIntensity = parseFloat(e.target.value); });
+  qs('exposure').addEventListener('input', e=> { renderer.toneMappingExposure = parseFloat(e.target.value); });
+  qs('bloomStrength').addEventListener('input', e=> { if(bloomPass){ bloomPass.strength = parseFloat(e.target.value); }});
+  qs('hdrBtn').addEventListener('click', ()=>{ loadHDR('assets/env/studio.hdr'); });
+  qs('hdrClearBtn').addEventListener('click', ()=>{ clearHDR(); });
+
+      qs('resetBtn').addEventListener('click', ()=>{
+        bendStrength = 0.4; maxAngleDeg = 32; bendFalloff = 1.2; useGPUBending = true;
+        ['bendStrength','maxAngle','bendFalloff','roughness','clearcoat','clearcoatRoughness','envIntensity','exposure','tint','anisotropy','bloomStrength'].forEach(id=>{
+          const el = document.getElementById(id); el.dispatchEvent(new Event('input')); el.value = el.defaultValue;
+        });
+        spoonMesh.material.roughness = 0.18;
+        spoonMesh.material.clearcoat = 0.6;
+        spoonMesh.material.clearcoatRoughness = 0.25;
+        spoonMesh.material.envMapIntensity = 1.3;
+        renderer.toneMappingExposure = 1.0;
+        anisotropyLevel = 0.7; updateAnisotropy(true);
+        if(bloomPass) bloomPass.strength = 0.35;
+        restoreOriginalGeometry();
+        document.getElementById('gpuBendToggle').checked = true;
+      });
+
+      qs('pulseBtn').addEventListener('click', ()=>{
+        let t=0; const start = bendStrength;
+        const pulse = ()=>{
+          if(t>1){ bendStrength = start; return; }
+          bendStrength = start + Math.sin(t*Math.PI)*0.3*(1-start);
+          t+=0.02; requestAnimationFrame(pulse);
+        }; pulse();
+      });
+
+      qs('wireBtn').addEventListener('click', ()=>{
+        spoonMesh.material.wireframe = !spoonMesh.material.wireframe;
+      });
+      qs('pauseBtn').addEventListener('click', (e)=>{
+        animationActive = !animationActive; e.target.textContent = animationActive ? 'Pause' : 'Play';
+        if(animationActive) requestAnimationFrame(loop);
+      });
+    }
+
+    function generateBrushedNormal(size=256){
+      const c = document.createElement('canvas'); c.width = c.height = size;
+      const ctx = c.getContext('2d');
+      // Multi-pass directional noise layering
+      ctx.fillStyle = '#8080ff';
+      ctx.fillRect(0,0,size,size);
+      const passes = 5;
+      for(let p=0;p<passes;p++){
+        const freq = 0.18 + p*0.07;
+        const amp = 28 - p*4;
+        const img = ctx.getImageData(0,0,size,size);
+        for(let y=0;y<size;y++){
+          for(let x=0;x<size;x++){
+            const i = (y*size + x)*4;
+            const line = Math.sin(x*freq + y*0.015 + p*1.7);
+            const grain = (Math.random()-0.5)*0.35;
+            img.data[i] = 128 + (line+grain)*amp; // X (red)
+            img.data[i+1] = 128 + grain*18;       // Y (green)
+            img.data[i+2] = 255;                  // Z (blue)
+            img.data[i+3] = 255;
+          }
+        }
+        ctx.putImageData(img,0,0);
+        // slight blur in Y to elongate strokes
+        ctx.globalAlpha = 0.22;
+        ctx.drawImage(c,0,1,size,size-1,0,0,size,size-1);
+        ctx.globalAlpha = 1;
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.anisotropy = 8;
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function updateAnisotropy(forceRegenerate=false){
+      if(forceRegenerate || anisotropyLevel > 0.05){
+        if(forceRegenerate || !brushedTex) {
+          brushedTex = generateBrushedNormal();
+          spoonMesh.material.normalMap = brushedTex;
+        }
+        const baseScaleX = 1.0 + anisotropyLevel*2.2;
+        const baseScaleY = 0.35 + (1.0 - anisotropyLevel)*0.25;
+        spoonMesh.material.normalScale.set(baseScaleX, baseScaleY);
+      } else {
+        spoonMesh.material.normalScale.set(1,1);
+      }
+      spoonMesh.material.needsUpdate = true;
+      statusEl.textContent = `Anisotropy: ${anisotropyLevel.toFixed(2)}`;
+      clearTimeout(updateAnisotropy._t); updateAnisotropy._t = setTimeout(()=>{statusEl.textContent='Ready';}, 1200);
+    }
+
+    // Fallback manual merge (no indexing) used if BufferGeometryUtils.mergeGeometries fails
+    function manualMergeGeometries(geos){
+      const merged = new THREE.BufferGeometry();
+      let positions = [];
+      let normals = [];
+      for(const g of geos){
+        const p = g.getAttribute('position');
+        let n = g.getAttribute('normal');
+        if(!n){
+          g.computeVertexNormals();
+          n = g.getAttribute('normal');
+        }
+        for(let i=0;i<p.count;i++){
+          positions.push(p.getX(i),p.getY(i),p.getZ(i));
+          normals.push(n.getX(i),n.getY(i),n.getZ(i));
+        }
+      }
+      merged.setAttribute('position', new THREE.Float32BufferAttribute(positions,3));
+      merged.setAttribute('normal', new THREE.Float32BufferAttribute(normals,3));
+      merged.computeBoundingSphere();
+      return merged;
+    }
+
+    function setupPostFX(){
+      const size = new THREE.Vector2(); renderer.getSize(size);
+      composer = new EffectComposer(renderer);
+      const rp = new RenderPass(scene, camera);
+      composer.addPass(rp);
+      bloomPass = new UnrealBloomPass(new THREE.Vector2(size.x,size.y), 0.35, 0.85, 0.1);
+      composer.addPass(bloomPass);
+    }
+
+    function restoreOriginalGeometry(){
+      if(!spoonMesh) return;
+      const geo = spoonMesh.geometry;
+      if(!geo._originalPositions && geo.getAttribute('position')){
+        geo._originalPositions = geo.getAttribute('position').array.slice(0);
+      }
+      if(!geo._originalPositions) return;
+      const pos = geo.getAttribute('position');
+      const base = geo._originalPositions;
+      for(let i=0;i<base.length;i++) pos.array[i] = base[i];
+      pos.needsUpdate = true;
+      geo.computeVertexNormals();
+    }
+
+    function loadHDR(path){
+      statusEl.textContent = 'Loading HDR...';
+      new RGBELoader().setDataType(THREE.UnsignedByteType).load(path, (tex)=>{
+        if(hdrTexture){ hdrTexture.dispose(); }
+        hdrTexture = tex;
+        const envMap = pmremGen.fromEquirectangular(tex).texture;
+        scene.environment = envMap;
+        scene.background = envMap;
+        spoonMesh.material.needsUpdate = true;
+        statusEl.textContent = 'HDR Loaded';
+        setTimeout(()=>{statusEl.textContent='Ready';}, 1500);
+      }, undefined, (err)=>{
+        console.warn('HDR load failed', err);
+        statusEl.textContent = 'HDR failed (see console)';
+        setTimeout(()=>{statusEl.textContent='Ready';}, 1800);
+      });
+    }
+
+    function clearHDR(){
+      if(hdrTexture){ hdrTexture.dispose(); hdrTexture = null; }
+      scene.environment = null; scene.background = new THREE.Color('#06080b');
+      statusEl.textContent = 'HDR Cleared';
+      setTimeout(()=>{statusEl.textContent='Ready';}, 1200);
+    }
+  </script>
+</body>
+</html>
