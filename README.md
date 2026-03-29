@@ -90,6 +90,58 @@ docker-compose up
 
 ---
 
+### 3. 🏰 Underdogs Platform
+**Full-Stack Medieval Castle Portal**
+
+A creative full-stack application demonstrating:
+- **React + TypeScript Frontend**: Modern SPA with component architecture
+- **FastAPI Backend**: High-performance Python async web framework
+- **JWT Authentication**: Secure user registration and login system
+- **Responsive Design**: Works seamlessly on all devices
+- **Production Deployment**: Live on Netlify (frontend) and Render (backend)
+
+**Tech Stack:** React 19 • TypeScript • Tailwind CSS • FastAPI • SQLAlchemy • JWT
+
+**Core Features:**
+- Medieval castle gate portal interface
+- User authentication system
+- Real-time dashboard
+- Task management
+- Team collaboration tools
+- API documentation with Swagger UI
+
+**Live Demo:**
+- Frontend: https://famous-moonbeam-1630fd.netlify.app
+- Backend API: https://underdogs-platform.onrender.com
+- API Docs: https://underdogs-platform.onrender.com/docs
+
+**Getting Started:**
+```bash
+# Backend
+cd underdogs-platform/backend
+pip install -r requirements.txt
+python main.py
+
+# Frontend
+cd underdogs-platform/frontend
+npm install
+npm start
+```
+
+**Learn From This Project:**
+- FastAPI framework fundamentals
+- React component architecture with TypeScript
+- JWT-based authentication
+- Frontend-backend integration
+- Deployment to Netlify and Render
+- Responsive web design
+- API documentation best practices
+- Early-stage project evolution
+
+**Note:** This project was created during the developer's third month of programming (40-50 hours total). It showcases rapid prototyping and creative problem-solving in building a complete full-stack application.
+
+---
+
 ## 🎯 Purpose & Learning Goals
 
 These projects represent different stages of full-stack development learning:
@@ -100,12 +152,21 @@ These projects represent different stages of full-stack development learning:
    - Browser APIs and events
    - User interaction optimization
 
-2. **Backend & Full-Stack** (gym-app)
+2. **Backend & Full-Stack (Early)** (underdogs-platform)
+   - FastAPI framework introduction
+   - Frontend-backend integration
+   - JWT authentication
+   - Rapid prototyping and creative design
+   - Deployment workflows
+   - This project demonstrates learning velocity: complete full-stack in ~40-50 hours
+
+3. **Backend & Full-Stack (Advanced)** (gym-app)
    - Server-side application development
    - Database design and ORM usage
-   - Authentication & authorization
-   - Deployment and DevOps
-   - Building production-ready systems
+   - Multi-tenant architecture concepts
+   - Authentication & authorization patterns
+   - Advanced deployment and DevOps
+   - Building production-ready SaaS systems
 
 ---
 
@@ -115,6 +176,11 @@ Each project includes comprehensive documentation:
 
 ### Bending Spoon
 - [README.md](bending-spoon/README.md) - Detailed project description (Greek)
+
+### Underdogs Platform
+- [README.md](underdogs-platform/README.md) - Project overview
+- [DEVELOPER_ASSESSMENT.md](underdogs-platform/DEVELOPER_ASSESSMENT.md) - Development notes
+- [PROJECT_ANALYSIS.md](underdogs-platform/PROJECT_ANALYSIS.md) - Technical analysis
 
 ### Gym App
 - [README.md](gym-app/README.md) - Quick overview
@@ -131,6 +197,7 @@ Each project includes comprehensive documentation:
 | Project | Language | Framework | Database | Deployment |
 |---------|----------|-----------|----------|-----------|
 | Bending Spoon | JavaScript | None (Vanilla) | — | Static HTML |
+| Underdogs Platform | Python/JavaScript | FastAPI/React | SQLite | Render.com / Netlify |
 | Gym App | Python | Flask | PostgreSQL/SQLite | Docker / Render.com |
 
 ---
@@ -138,8 +205,9 @@ Each project includes comprehensive documentation:
 ## 🚀 Quick Navigation
 
 - **Want to learn vanilla JavaScript?** → Start with `bending-spoon/`
-- **Want to learn full-stack development?** → Start with `gym-app/`
-- **Want to deploy to cloud?** → See `gym-app/RENDER_DEPLOY.md`
+- **Want to learn FastAPI + React?** → Start with `underdogs-platform/`
+- **Want to learn full-stack SaaS?** → Start with `gym-app/`
+- **Want to deploy to Netlify/Render?** → See `underdogs-platform/` or `gym-app/RENDER_DEPLOY.md`
 - **Want Docker experience?** → See `gym-app/docker-compose.yml`
 
 ---
@@ -156,6 +224,15 @@ experimental-projects/
 │   ├── style.css           # Styling
 │   ├── self-reflection/    # Related projects
 │   └── README.md           # Project documentation
+│
+├── underdogs-platform/      # Full-stack medieval portal
+│   ├── backend/            # FastAPI application
+│   │   ├── main.py        # Backend entry point
+│   │   ├── models.py      # Database models
+│   │   └── requirements.txt
+│   ├── frontend/           # React application
+│   ├── seed.py            # Sample data
+│   └── README.md          # Project documentation
 │
 ├── gym-app/                # Backend SaaS learning
 │   ├── app/                # Application code
@@ -184,17 +261,31 @@ experimental-projects/
 5. Implement your own interactive component
 
 ### Pathway 2: Backend Only
-1. Navigate to `gym-app/`
-2. Follow QUICKSTART.md
-3. Study the Flask routes
+1. Choose `underdogs-platform/backend/` (FastAPI) or `gym-app/` (Flask)
+2. Follow the QUICKSTART documentation
+3. Study the API code
 4. Explore database models
-5. Modify the SaaS features
+5. Modify the features
 
-### Pathway 3: Full-Stack
-1. Start with bending-spoon (frontend thinking)
-2. Then move to gym-app (backend thinking)
-3. Connect both concepts
-4. Build your own full-stack project
+### Pathway 3: Full-Stack Early Stage
+1. Start with `underdogs-platform/`
+2. See how FastAPI and React integrate
+3. Understand rapid prototyping
+4. Deploy to Netlify/Render
+5. Learn from creative problem-solving
+
+### Pathway 4: Full-Stack Production
+1. Progress from `underdogs-platform/` to `gym-app/`
+2. Learn advanced database design
+3. Understand multi-tenant architecture
+4. Study Docker and containerization
+5. Explore production deployment patterns
+
+### Pathway 5: Complete Journey
+1. Start with bending-spoon (frontend fundamentals)
+2. Move to underdogs-platform (first full-stack experience)
+3. Advance to gym-app (production-ready systems)
+4. Build your own project applying all learned concepts
 
 ---
 
